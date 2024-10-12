@@ -289,3 +289,4 @@ template.yaml
 template.old.yaml
 /tests
 README_draft.md
+cdk.out
