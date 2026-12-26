@@ -1,22 +1,76 @@
 [project]
 name = "vehicle-rental"
-version = "0.0.1"
-description = ""
-authors = [
-    { name = "paperlefthand" },
-]
+version = "1.0.0"
+description = "AWS Lambda + DynamoDB で動く車両貸出管理システムのデモ"
 readme = "README.md"
-
-requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "paperlefthand" }]
+requires-python = ">=3.15"
+# Lambda では Powertools レイヤーとランタイム同梱の boto3 が使われる。
+# Powertools を更新するときは infra/variables.tf のレイヤーの版も合わせる。
 dependencies = [
-    "aws-lambda-powertools>=3.1.0",
+    "aws-lambda-powertools[parser,tracer]==3.42.2",
+    "boto3>=1.45.8",
 ]
 
-
-[tool.uv]
-dev-dependencies = [
-    "aws-cdk-lib>=2.162.1",
-    "aws-lambda-powertools[aws-sdk]>=3.1.0",
-    "constructs>=10.4.1",
-    "pytest",
+[dependency-groups]
+dev = [
+    "boto3-stubs[dynamodb]>=1.45.8",
+    "moto[dynamodb]>=5.2.7",
+    "prek>=0.6.2",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+    "rumdl>=0.4.4",
+    "ty>=1.5.0",
 ]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
+
+[tool.pytest]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+filterwarnings = [
+    "error",
+    # 貸出・返却以外の API では業務メトリクスがないのが正常
+    "ignore:No application metrics to publish:UserWarning",
+]
+
+[tool.coverage.run]
+source = ["src"]
+branch = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py315"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "COM812", # ruff format と競合する
+    "CPY",    # ライセンス表記は LICENSE にまとめる
+    "D",      # docstring は必要な箇所にだけ書く
+    "TC",     # Pydantic と Powertools が実行時に型注釈を読むため、import を移動させない
+    "RUF001", # 日本語の全角記号を許可する
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "PLR2004", # テストでは期待値を直接書く
+    "S101",    # pytest の assert
+]
+
+[tool.ty.environment]
+python-version = "3.15"
+root = ["./src", "."]
+
+[tool.rumdl]
+exclude = [".legacy", ".venv"]
+
+[tool.rumdl.MD013]
+enabled = false # 日本語の文章は行長で折り返さない
