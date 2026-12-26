@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>車両貸出デモ</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#d5d9de, #3a4048); --sub: light-dark(#59626d, #a3acb7);
+    --card: light-dark(#fff, #1f242a); --accent: light-dark(#0b5cad, #7fb8f5); --bad: light-dark(#b3261e, #ff9a92); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: light-dark(#f4f5f7, #15181c); font: 16px/1.6 system-ui, sans-serif; }
+  main { max-width: 960px; margin: auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.5rem; margin: 0; }
+  .sub { color: var(--sub); font-size: .875rem; margin: 0; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0 12px; }
+  label { display: grid; gap: 2px; font-size: .8125rem; color: var(--sub); }
+  input, select, button { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: inherit; }
+  button { cursor: pointer; }
+  button.primary { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  button:disabled { cursor: wait; opacity: .6; }
+  #message { min-height: 1.6em; margin: 0 0 8px; }
+  #message.error, .overdue { color: var(--bad); font-weight: 600; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  #vehicles { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+  #vehicles > li { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+  h2 { font-size: 1.0625rem; margin: 0; }
+  .actions { display: flex; gap: 8px; margin-top: auto; }
+  .history { font-size: .8125rem; border-top: 1px solid var(--line); padding-top: 8px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>車両貸出デモ</h1>
+  <p class="sub">誰でも操作できます。データは毎日初期状態に戻ります。<a href="/docs">API 仕様</a></p>
+  <div class="controls">
+    <label>操作する会員<select id="member"></select></label>
+    <label>貸出日数<input id="days" type="number" min="1" max="14" value="7"></label>
+    <label>車両を検索<input id="name" type="search" maxlength="50" placeholder="名前・メーカー"></label>
+    <label>状態<select id="status">
+      <option value="">すべて</option><option value="AVAILABLE">貸出可能</option><option value="RENTED">貸出中</option>
+    </select></label>
+  </div>
+  <p id="message" role="status"></p>
+  <ul id="vehicles"></ul>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function show(text, isError = false) {
+  $("message").textContent = text;
+  $("message").className = isError ? "error" : "";
+}
+
+async function api(path, body) {
+  const options = body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  };
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (response.ok) return data;
+  if (response.status === 422) throw new Error("入力内容を確認してください（貸出日数は1〜14日）");
+  if (response.status === 429) throw new Error("アクセスが集中しています。少し待ってからお試しください");
+  throw new Error(data.message || "通信に失敗しました");
+}
+
+function button(label, className, action) {
+  const node = el("button", label, className);
+  node.type = "button";
+  node.addEventListener("click", async () => {
+    node.disabled = true;
+    try { await action(); } catch (error) { show(error.message, true); } finally { node.disabled = false; }
+  });
+  return node;
+}
+
+async function toggleHistory(card, vehicle) {
+  const opened = card.querySelector(".history");
+  if (opened) { opened.remove(); return; }
+  const rentals = await api(`/vehicles/${vehicle.vehicle_id}/rentals`);
+  const list = el("ul", "", "history");
+  if (!rentals.length) list.append(el("li", "貸出履歴はありません"));
+  for (const r of rentals) {
+    const day = (value) => new Date(value).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" });
+    list.append(el("li", `${day(r.rented_at)} 〜 ${r.returned_at ? day(r.returned_at) : "貸出中"}　${r.member_name}`));
+  }
+  card.append(list);
+}
+
+function card(vehicle) {
+  const node = el("li");
+  const rental = vehicle.current_rental;
+  node.append(el("h2", `${vehicle.maker} ${vehicle.name}`));
+  node.append(rental
+    ? el("p", `${vehicle.is_overdue ? "期限超過" : "貸出中"}: ${rental.member_name}（期限 ${rental.due_on}）`, vehicle.is_overdue ? "sub overdue" : "sub")
+    : el("p", "貸出可能", "sub"));
+  const actions = el("div", "", "actions");
+  const act = async (verb, body, done) => {
+    try { await api(`/vehicles/${vehicle.vehicle_id}/${verb}`, body); show(`${vehicle.name}を${done}`); }
+    finally { await load(); }
+  };
+  actions.append(rental
+    ? button("返す", "", () => act("return", {}, "返却しました"))
+    : button("借りる", "primary", () => act("rent", { member_id: $("member").value, days: Number($("days").value) }, "借りました")));
+  actions.append(button("履歴", "", () => toggleHistory(node, vehicle)));
+  node.append(actions);
+  return node;
+}
+
+let latest = 0;
+async function load() {
+  const request = ++latest;
+  const query = new URLSearchParams();
+  if ($("name").value.trim()) query.set("name", $("name").value.trim());
+  if ($("status").value) query.set("status", $("status").value);
+  const vehicles = await api(`/vehicles?${query}`);
+  if (request !== latest) return; // 後から始めた検索の結果を優先する
+  $("vehicles").replaceChildren(...(vehicles.length ? vehicles.map(card) : [el("li", "該当する車両はありません")]));
+}
+
+const reload = () => load().catch((error) => show(error.message, true));
+let timer;
+$("name").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(reload, 300); });
+$("status").addEventListener("change", reload);
+
+api("/members").then((members) => {
+  $("member").replaceChildren(...members.map((m) => { const o = el("option", m.name); o.value = m.member_id; return o; }));
+}).catch((error) => show(error.message, true));
+reload();
+</script>
+</body>
+</html>

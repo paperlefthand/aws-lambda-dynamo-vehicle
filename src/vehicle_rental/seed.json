@@ -1,0 +1,22 @@
+{
+  "vehicles": [
+    { "vehicle_id": "v001", "maker": "トヨタ", "name": "カローラ" },
+    { "vehicle_id": "v002", "maker": "ホンダ", "name": "シビック" },
+    { "vehicle_id": "v003", "maker": "トヨタ", "name": "RAV4" },
+    { "vehicle_id": "v004", "maker": "日産", "name": "リーフ" },
+    { "vehicle_id": "v005", "maker": "マツダ", "name": "ロードスター" },
+    { "vehicle_id": "v006", "maker": "スズキ", "name": "ジムニー" },
+    { "vehicle_id": "v007", "maker": "スバル", "name": "フォレスター" },
+    { "vehicle_id": "v008", "maker": "ホンダ", "name": "N-BOX" }
+  ],
+  "members": [
+    { "member_id": "m001", "name": "会員A" },
+    { "member_id": "m002", "name": "会員B" },
+    { "member_id": "m003", "name": "会員C" }
+  ],
+  "rentals": [
+    { "vehicle_id": "v001", "member_id": "m002", "rented_days_ago": 20, "days": 7, "returned_days_ago": 14 },
+    { "vehicle_id": "v005", "member_id": "m003", "rented_days_ago": 10, "days": 7 },
+    { "vehicle_id": "v002", "member_id": "m002", "rented_days_ago": 2, "days": 7 }
+  ]
+}
