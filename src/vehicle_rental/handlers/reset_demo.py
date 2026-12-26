@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING, Any
 
 from vehicle_rental.container import rental_service
-from vehicle_rental.observability import logger, tracer
+from vehicle_rental.observability import logger
 from vehicle_rental.services import demo
 
 if TYPE_CHECKING:
@@ -11,7 +11,6 @@ if TYPE_CHECKING:
 
 
 @logger.inject_lambda_context
-@tracer.capture_lambda_handler
 def lambda_handler(_event: dict[str, Any], _context: LambdaContext) -> dict[str, int]:
     counts = demo.reset(rental_service())
     logger.info("デモデータを初期化した", extra={**counts})

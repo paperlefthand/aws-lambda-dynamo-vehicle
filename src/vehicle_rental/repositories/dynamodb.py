@@ -15,7 +15,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from vehicle_rental.errors import ConflictError
-from vehicle_rental.models import CurrentRental, Member, Rental, Vehicle
+from vehicle_rental.models import Member, Rental, Vehicle, to_dict
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -34,18 +34,18 @@ class DynamoDBRepository:
         self._table = table
 
     def list_vehicles(self) -> list[Vehicle]:
-        return [Vehicle.model_validate(i) for i in self._query_all("VEHICLE")]
+        return [Vehicle.from_dict(i) for i in self._query_all("VEHICLE")]
 
     def get_vehicle(self, vehicle_id: str) -> Vehicle | None:
         item = self._get(_vehicle_key(vehicle_id))
-        return Vehicle.model_validate(item) if item else None
+        return Vehicle.from_dict(item) if item else None
 
     def list_members(self) -> list[Member]:
-        return [Member.model_validate(i) for i in self._query_all("MEMBER")]
+        return [Member.from_dict(i) for i in self._query_all("MEMBER")]
 
     def get_member(self, member_id: str) -> Member | None:
         item = self._get(_member_key(member_id))
-        return Member.model_validate(item) if item else None
+        return Member.from_dict(item) if item else None
 
     def list_rentals_by_vehicle(self, vehicle_id: str) -> list[Rental]:
         """車両の貸出履歴を新しい順に返す。"""
@@ -55,7 +55,7 @@ class DynamoDBRepository:
             Limit=HISTORY_LIMIT,
             ConsistentRead=True,
         )
-        return [Rental.model_validate(i) for i in response["Items"]]
+        return [Rental.from_dict(i) for i in response["Items"]]
 
     def list_rentals_by_member(self, member_id: str) -> list[Rental]:
         """会員の貸出履歴を新しい順に返す。GSI なので反映がわずかに遅れることがある。"""
@@ -65,11 +65,10 @@ class DynamoDBRepository:
             ScanIndexForward=False,
             Limit=HISTORY_LIMIT,
         )
-        return [Rental.model_validate(i) for i in response["Items"]]
+        return [Rental.from_dict(i) for i in response["Items"]]
 
     def rent(self, rental: Rental) -> None:
         """車両を貸出中にし、履歴を追加する。貸出中なら ConflictError。"""
-        current = CurrentRental.model_validate(rental.model_dump())
         self._transact(
             [
                 {
@@ -80,7 +79,7 @@ class DynamoDBRepository:
                         "ConditionExpression": (
                             "attribute_exists(pk) AND attribute_not_exists(current_rental)"
                         ),
-                        "ExpressionAttributeValues": {":current": current.model_dump(mode="json")},
+                        "ExpressionAttributeValues": {":current": to_dict(rental.as_current())},
                     }
                 },
                 {"Put": {"TableName": self._table.name, "Item": _rental_item(rental)}},
@@ -197,7 +196,7 @@ def _rental_item(rental: Rental) -> dict[str, Any]:
 
 def _dump(model: Vehicle | Member | Rental) -> dict[str, Any]:
     # 条件式の attribute_not_exists を使うため、None の属性は保存しない
-    return model.model_dump(mode="json", exclude_none=True)
+    return {k: v for k, v in to_dict(model).items() if v is not None}
 
 
 def _strip_keys(item: dict[str, Any]) -> dict[str, Any]:

@@ -1,2 +1,0 @@
-# terraform.tfvars にコピーして使う（terraform.tfvars はコミットされない）
-# budget_alert_email = "you@example.com"

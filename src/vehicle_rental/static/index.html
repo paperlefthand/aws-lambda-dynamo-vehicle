@@ -32,7 +32,7 @@
 <body>
 <main>
   <h1>車両貸出デモ</h1>
-  <p class="sub">誰でも操作できます。データは毎日初期状態に戻ります。<a href="/docs">API 仕様</a></p>
+  <p class="sub">データは毎日4時に初期状態へ戻ります。<a href="https://github.com/paperlefthand/aws-lambda-dynamo-vehicle/blob/main/docs/openapi.yaml">API 仕様</a></p>
   <div class="controls">
     <label>操作する会員<select id="member"></select></label>
     <label>貸出日数<input id="days" type="number" min="1" max="14" value="7"></label>
@@ -66,7 +66,6 @@ async function api(path, body) {
   const response = await fetch(path, options);
   const data = await response.json().catch(() => ({}));
   if (response.ok) return data;
-  if (response.status === 422) throw new Error("入力内容を確認してください（貸出日数は1〜14日）");
   if (response.status === 429) throw new Error("アクセスが集中しています。少し待ってからお試しください");
   throw new Error(data.message || "通信に失敗しました");
 }

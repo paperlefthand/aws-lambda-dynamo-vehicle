@@ -1,8 +1,9 @@
 """貸出・返却の業務ルール。"""
 
+import re
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta, timezone
 
 from vehicle_rental.errors import ConflictError, NotFoundError
@@ -11,6 +12,8 @@ from vehicle_rental.repositories.dynamodb import DynamoDBRepository
 
 # 返却期限は日本の日付で数える。夏時間がないので固定オフセットで足りる
 JST = timezone(timedelta(hours=9), "JST")
+_VEHICLE_ID = re.compile(r"v\d{3}", re.ASCII)
+_MEMBER_ID = re.compile(r"m\d{3}", re.ASCII)
 
 
 def _utc_now() -> datetime:
@@ -37,7 +40,8 @@ class RentalService:
         ]
 
     def get_vehicle(self, vehicle_id: str) -> Vehicle:
-        vehicle = self.repository.get_vehicle(vehicle_id)
+        known = _VEHICLE_ID.fullmatch(vehicle_id)
+        vehicle = self.repository.get_vehicle(vehicle_id) if known else None
         if vehicle is None:
             message = f"車両 {vehicle_id} は存在しません"
             raise NotFoundError(message)
@@ -47,7 +51,8 @@ class RentalService:
         return self.repository.list_members()
 
     def get_member(self, member_id: str) -> Member:
-        member = self.repository.get_member(member_id)
+        known = _MEMBER_ID.fullmatch(member_id)
+        member = self.repository.get_member(member_id) if known else None
         if member is None:
             message = f"会員 {member_id} は存在しません"
             raise NotFoundError(message)
@@ -83,4 +88,4 @@ class RentalService:
             message = "この車両は貸出中ではありません"
             raise ConflictError(message)
         self.repository.give_back(vehicle_id, vehicle.current_rental.rental_id, self.now())
-        return vehicle.model_copy(update={"current_rental": None})
+        return replace(vehicle, current_rental=None)

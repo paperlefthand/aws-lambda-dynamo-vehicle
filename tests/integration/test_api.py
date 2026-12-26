@@ -1,5 +1,3 @@
-import base64
-import gzip
 import json
 from dataclasses import dataclass
 from typing import Any
@@ -17,6 +15,9 @@ class Context:
     memory_limit_in_mb: int = 512
     invoked_function_arn: str = "arn:aws:lambda:ap-northeast-1:123456789012:function:test"
     aws_request_id: str = "request-id"
+
+
+CONTEXT: Any = Context()
 
 
 def call(
@@ -41,7 +42,7 @@ def call(
         "body": None if body is None else json.dumps(body),
         "isBase64Encoded": False,
     }
-    return api.lambda_handler(event, Context())
+    return api.lambda_handler(event, CONTEXT)
 
 
 def test_rent_and_return_flow() -> None:
@@ -80,10 +81,10 @@ def test_list_vehicles_with_filter() -> None:
         ("GET", "/vehicles/v999/rentals", None, 404),
         ("GET", "/members/m999/rentals", None, 404),
         ("GET", "/unknown", None, 404),
-        ("GET", "/vehicles/invalid", None, 422),
+        ("GET", "/vehicles/invalid", None, 404),
         ("POST", "/vehicles/v003/rent", {"member_id": "m999"}, 404),
-        ("POST", "/vehicles/v003/rent", {"member_id": "m001", "days": 15}, 422),
-        ("POST", "/vehicles/v003/rent", {}, 422),
+        ("POST", "/vehicles/v003/rent", {"member_id": "m001", "days": 15}, 400),
+        ("POST", "/vehicles/v003/rent", {}, 400),
     ],
 )
 def test_status_codes(method: str, path: str, body: object, status: int) -> None:
@@ -98,19 +99,9 @@ def test_index_page_is_html() -> None:
     assert "default-src 'none'" in response["headers"]["Content-Security-Policy"]
 
 
-# Powertools が Swagger UI の同梱ファイルを閉じずに読むため、その警告だけ無視する
-@pytest.mark.filterwarnings(r"ignore:(?s).*swagger_ui:pytest.PytestUnraisableExceptionWarning")
-def test_docs_page_is_compressed() -> None:
-    response = call("GET", "/docs", headers={"accept-encoding": "gzip"})
-    assert response["statusCode"] == 200
-    assert response["isBase64Encoded"] is True
-    html = gzip.decompress(base64.b64decode(response["body"])).decode()
-    assert "/vehicles/{vehicle_id}/rent" in html
-
-
 def test_reset_handler() -> None:
     call("POST", "/vehicles/v003/rent", {"member_id": "m001"})
-    result = reset_demo.lambda_handler({}, Context())
+    result = reset_demo.lambda_handler({}, CONTEXT)
     assert result == {"vehicles": 8, "members": 3, "rentals": 3}
     vehicle = json.loads(call("GET", "/vehicles/v003")["body"])
     assert vehicle["status"] == "AVAILABLE"

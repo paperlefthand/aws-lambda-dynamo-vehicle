@@ -22,7 +22,7 @@ resource "aws_apigatewayv2_stage" "default" {
   name        = "$default"
   auto_deploy = true
 
-  # 認証なしで公開するため、流量を絞って費用を抑える
+  # 認証がないため、流量を絞る
   default_route_settings {
     throttling_rate_limit  = var.throttle_rate
     throttling_burst_limit = var.throttle_burst

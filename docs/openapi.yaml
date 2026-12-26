@@ -1,0 +1,188 @@
+openapi: 3.1.0
+info:
+  title: 車両貸出管理システム デモ API
+  version: 1.0.0
+  description: 車両と会員は固定のデモデータで、毎日4時（日本時間）に初期状態へ戻る。
+
+paths:
+  /vehicles:
+    get:
+      summary: 車両の一覧・検索
+      parameters:
+        - name: name
+          in: query
+          description: 名前・メーカーの一部
+          schema: { type: string, maxLength: 50 }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/VehicleStatus" }
+      responses:
+        "200":
+          description: 条件に合う車両
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Vehicle" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /vehicles/{vehicle_id}:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+    get:
+      summary: 車両の詳細
+      responses:
+        "200":
+          description: 車両
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Vehicle" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /vehicles/{vehicle_id}/rentals:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+    get:
+      summary: 車両の貸出履歴（新しい順に50件まで）
+      responses:
+        "200": { $ref: "#/components/responses/Rentals" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /vehicles/{vehicle_id}/rent:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+    post:
+      summary: 車両を借りる
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [member_id]
+              properties:
+                member_id: { type: string, examples: [m001] }
+                days: { type: integer, minimum: 1, maximum: 14, default: 7 }
+      responses:
+        "200":
+          description: 作成した貸出
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rental" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /vehicles/{vehicle_id}/return:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+    post:
+      summary: 車両を返す
+      responses:
+        "200":
+          description: 返却後の車両
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Vehicle" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /members:
+    get:
+      summary: 会員の一覧
+      responses:
+        "200":
+          description: 会員
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Member" }
+
+  /members/{member_id}/rentals:
+    parameters:
+      - name: member_id
+        in: path
+        required: true
+        schema: { type: string, examples: [m001] }
+    get:
+      summary: 会員の貸出履歴（新しい順に50件まで）
+      responses:
+        "200": { $ref: "#/components/responses/Rentals" }
+        "404": { $ref: "#/components/responses/Error" }
+
+components:
+  parameters:
+    VehicleId:
+      name: vehicle_id
+      in: path
+      required: true
+      schema: { type: string, examples: [v001] }
+
+  responses:
+    Rentals:
+      description: 貸出履歴
+      content:
+        application/json:
+          schema:
+            type: array
+            items: { $ref: "#/components/schemas/Rental" }
+    Error:
+      description: 400は入力の誤り、404は対象が存在しない、409は車両の状態が操作に合わない
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message]
+            properties:
+              message: { type: string }
+
+  schemas:
+    VehicleStatus:
+      type: string
+      enum: [AVAILABLE, RENTED]
+    Member:
+      type: object
+      required: [member_id, name]
+      properties:
+        member_id: { type: string }
+        name: { type: string }
+    CurrentRental:
+      type: object
+      required: [rental_id, member_id, member_name, due_on]
+      properties:
+        rental_id: { type: string, format: uuid }
+        member_id: { type: string }
+        member_name: { type: string }
+        due_on: { type: string, format: date }
+    Vehicle:
+      type: object
+      required: [vehicle_id, name, maker, status, is_overdue, current_rental]
+      properties:
+        vehicle_id: { type: string }
+        name: { type: string }
+        maker: { type: string }
+        status: { $ref: "#/components/schemas/VehicleStatus" }
+        is_overdue:
+          type: boolean
+          description: 返却期限を過ぎているか
+        current_rental:
+          description: 貸出中でなければ null
+          oneOf:
+            - $ref: "#/components/schemas/CurrentRental"
+            - type: "null"
+    Rental:
+      type: object
+      required: [rental_id, vehicle_id, vehicle_name, member_id, member_name, rented_at, due_on, returned_at]
+      properties:
+        rental_id: { type: string, format: uuid }
+        vehicle_id: { type: string }
+        vehicle_name: { type: string }
+        member_id: { type: string }
+        member_name: { type: string }
+        rented_at: { type: string, format: date-time }
+        due_on: { type: string, format: date }
+        returned_at:
+          type: [string, "null"]
+          format: date-time
+          description: 返却前は null
