@@ -12,11 +12,14 @@ terraform {
     }
   }
 
-  # デモなので state はローカルに置く（.gitignore 済み）
+  # デモなので state はローカルに置く（.gitignore 済み）。エミュレーターの停止時に破棄する
 }
 
 provider "aws" {
   region = var.region
+
+  # AWS Emulator 専用。誤って本物の AWS アカウントへ適用するのを防ぐ
+  allowed_account_ids = ["000000000000"]
 
   default_tags {
     tags = {

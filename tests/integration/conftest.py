@@ -11,7 +11,6 @@ os.environ.update(
     TABLE_NAME="vehicle-rental-test",
     POWERTOOLS_SERVICE_NAME="vehicle-rental",
     POWERTOOLS_METRICS_NAMESPACE="VehicleRental",
-    POWERTOOLS_TRACE_DISABLED="true",
 )
 os.environ.pop("AWS_PROFILE", None)
 

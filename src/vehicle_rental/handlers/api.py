@@ -9,8 +9,8 @@ from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, Response
 from aws_lambda_powertools.logging import correlation_paths
 from aws_lambda_powertools.metrics import MetricUnit
 
-from vehicle_rental.errors import ConflictError, NotFoundError
-from vehicle_rental.observability import logger, metrics, tracer
+from vehicle_rental.errors import ConflictError, InvalidInputError, NotFoundError
+from vehicle_rental.observability import logger, metrics
 from vehicle_rental.routes import members, vehicles
 
 if TYPE_CHECKING:
@@ -22,19 +22,12 @@ CSP = (
     "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 
-app = APIGatewayHttpResolver(enable_validation=True)
-app.enable_swagger(
-    path="/docs",
-    title="車両貸出管理システム デモ API",
-    version="1.0.0",
-    description="誰でも操作できるデモです。データは毎日初期状態に戻ります。",
-    compress=True,
-)
+app = APIGatewayHttpResolver()
 app.include_router(vehicles.router, prefix="/vehicles")
 app.include_router(members.router, prefix="/members")
 
 
-@app.get("/", include_in_schema=False)
+@app.get("/")
 def index() -> Response[str]:
     return Response(
         status_code=HTTPStatus.OK,
@@ -42,6 +35,11 @@ def index() -> Response[str]:
         body=INDEX_HTML,
         headers={"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff"},
     )
+
+
+@app.exception_handler(InvalidInputError)
+def handle_invalid_input(error: InvalidInputError) -> Response[str]:
+    return _error(HTTPStatus.BAD_REQUEST, error)
 
 
 @app.exception_handler(NotFoundError)
@@ -65,7 +63,6 @@ def _error(status: HTTPStatus, error: Exception) -> Response[str]:
 
 
 @logger.inject_lambda_context(correlation_id_path=correlation_paths.API_GATEWAY_HTTP)
-@tracer.capture_lambda_handler(capture_response=False)
 @metrics.log_metrics(capture_cold_start_metric=True)
 def lambda_handler(event: dict[str, Any], context: LambdaContext) -> dict[str, Any]:
     return app.resolve(event, context)

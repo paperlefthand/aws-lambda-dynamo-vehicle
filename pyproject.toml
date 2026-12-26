@@ -7,14 +7,12 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "paperlefthand" }]
 requires-python = ">=3.15"
-# Lambda では Powertools レイヤーとランタイム同梱の boto3 が使われる。
-# Powertools を更新するときは infra/variables.tf のレイヤーの版も合わせる。
-dependencies = [
-    "aws-lambda-powertools[parser,tracer]==3.42.2",
-    "boto3>=1.45.8",
-]
+# Lambda の zip に同梱する。AWS Emulator で動かすため、純粋な Python のものだけにする。
+dependencies = ["aws-lambda-powertools>=3.42.2"]
 
 [dependency-groups]
+# Lambda ランタイムに含まれるため、zip には同梱しない
+runtime = ["boto3>=1.45.8"]
 dev = [
     "boto3-stubs[dynamodb]>=1.45.8",
     "moto[dynamodb]>=5.2.7",
@@ -26,12 +24,15 @@ dev = [
     "ty>=1.5.0",
 ]
 
+[tool.uv]
+default-groups = ["dev", "runtime"]
+
 [build-system]
 requires = ["uv_build>=0.14.0,<0.15"]
 build-backend = "uv_build"
 
 [tool.pytest]
-testpaths = ["tests"]
+testpaths = ["tests/unit", "tests/integration"]
 addopts = ["-ra", "--strict-markers", "--strict-config"]
 filterwarnings = [
     "error",
@@ -53,7 +54,7 @@ ignore = [
     "COM812", # ruff format と競合する
     "CPY",    # ライセンス表記は LICENSE にまとめる
     "D",      # docstring は必要な箇所にだけ書く
-    "TC",     # Pydantic と Powertools が実行時に型注釈を読むため、import を移動させない
+    "TC",     # 型注釈のためだけの import 移動は求めない
     "RUF001", # 日本語の全角記号を許可する
     "RUF002",
     "RUF003",
@@ -70,7 +71,7 @@ python-version = "3.15"
 root = ["./src", "."]
 
 [tool.rumdl]
-exclude = [".legacy", ".venv"]
+exclude = [".venv", "build"]
 
 [tool.rumdl.MD013]
 enabled = false # 日本語の文章は行長で折り返さない

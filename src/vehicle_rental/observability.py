@@ -1,7 +1,9 @@
-"""Powertools の共有インスタンス。サービス名などは環境変数で設定する。"""
+"""Powertools の共有インスタンス。サービス名などは環境変数で設定する。
 
-from aws_lambda_powertools import Logger, Metrics, Tracer
+Tracer は、依存する X-Ray SDK が AWS Emulator で読み込めないため使っていない。
+"""
+
+from aws_lambda_powertools import Logger, Metrics
 
 logger = Logger()
-tracer = Tracer()
 metrics = Metrics()

@@ -6,16 +6,11 @@ resource "aws_lambda_function" "this" {
   handler          = var.handler
   filename         = var.package.output_path
   source_code_hash = var.package.output_base64sha256
-  layers           = var.layers
   memory_size      = 512
   timeout          = var.timeout
 
   environment {
     variables = var.environment
-  }
-
-  tracing_config {
-    mode = "Active"
   }
 
   # ロググループと権限がそろってから関数を作る
@@ -43,7 +38,7 @@ data "aws_iam_policy_document" "assume" {
 }
 
 resource "aws_iam_role_policy" "base" {
-  name   = "logs-and-tracing"
+  name   = "logs"
   role   = aws_iam_role.this.id
   policy = data.aws_iam_policy_document.base.json
 }
@@ -52,11 +47,6 @@ data "aws_iam_policy_document" "base" {
   statement {
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
     resources = ["${aws_cloudwatch_log_group.this.arn}:*"]
-  }
-
-  statement {
-    actions   = ["xray:PutTelemetryRecords", "xray:PutTraceSegments"]
-    resources = ["*"] # X-Ray はリソース単位の制限に対応していない
   }
 }
 

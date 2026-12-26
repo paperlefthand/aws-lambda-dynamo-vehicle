@@ -16,11 +16,6 @@ variable "package" {
   })
 }
 
-variable "layers" {
-  description = "レイヤーの ARN"
-  type        = list(string)
-}
-
 variable "environment" {
   description = "環境変数"
   type        = map(string)

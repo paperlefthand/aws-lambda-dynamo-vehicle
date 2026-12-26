@@ -1,16 +1,16 @@
 data "archive_file" "app" {
   type        = "zip"
-  source_dir  = "${path.module}/../src"
-  output_path = "${path.module}/build/app.zip"
-  excludes    = ["**/__pycache__/**"]
+  source_dir  = "${path.module}/../build/lambda" # tools/emulator.sh が作る
+  output_path = "${path.module}/../build/app.zip"
+  excludes = [
+    "**/__pycache__/**",
+    "aws_lambda_powertools/event_handler/openapi/swagger_ui/*.min.*", # 大きいが使わない
+  ]
 }
 
 locals {
   function = {
     package = data.archive_file.app
-    layers = [
-      "arn:aws:lambda:${var.region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python315-arm64:${var.powertools_layer_version}"
-    ]
     environment = {
       TABLE_NAME                   = aws_dynamodb_table.this.name
       POWERTOOLS_SERVICE_NAME      = var.name
@@ -26,7 +26,6 @@ module "api" {
   name               = "${var.name}-api"
   handler            = "vehicle_rental.handlers.api.lambda_handler"
   package            = local.function.package
-  layers             = local.function.layers
   environment        = local.function.environment
   log_retention_days = var.log_retention_days
   policy_json        = data.aws_iam_policy_document.api.json
@@ -48,7 +47,6 @@ module "reset" {
   name               = "${var.name}-reset"
   handler            = "vehicle_rental.handlers.reset_demo.lambda_handler"
   package            = local.function.package
-  layers             = local.function.layers
   environment        = local.function.environment
   log_retention_days = var.log_retention_days
   timeout            = 60

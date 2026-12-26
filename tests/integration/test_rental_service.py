@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from botocore.exceptions import ClientError
 
-from tests.conftest import NOW
+from tests.integration.conftest import NOW
 from vehicle_rental.errors import ConflictError, NotFoundError
 from vehicle_rental.models import Rental, VehicleStatus
 from vehicle_rental.repositories.dynamodb import DynamoDBRepository

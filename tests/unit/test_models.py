@@ -1,9 +1,8 @@
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
-from pydantic import ValidationError
 
-from vehicle_rental.models import CurrentRental, RentRequest, Vehicle, VehicleResponse
+from vehicle_rental.models import CurrentRental, Rental, Vehicle, to_dict
 
 DUE = date(2026, 12, 26)
 RENTED = Vehicle(
@@ -19,17 +18,31 @@ RENTED = Vehicle(
     [(date(2026, 12, 25), False), (DUE, False), (date(2026, 12, 27), True)],
 )
 def test_overdue_only_after_due_date(today: date, *, expected: bool) -> None:
-    assert VehicleResponse.of(RENTED, today).is_overdue is expected
+    assert RENTED.is_overdue(today) is expected
 
 
 def test_available_vehicle_is_never_overdue() -> None:
-    vehicle = RENTED.model_copy(update={"current_rental": None})
-    response = VehicleResponse.of(vehicle, date(2099, 1, 1))
-    assert response.status == "AVAILABLE"
-    assert response.is_overdue is False
+    vehicle = Vehicle(vehicle_id="v001", name="カローラ", maker="トヨタ")
+    assert vehicle.status == "AVAILABLE"
+    assert vehicle.is_overdue(date(2099, 1, 1)) is False
 
 
-@pytest.mark.parametrize("days", [0, 15])
-def test_rental_days_out_of_range(days: int) -> None:
-    with pytest.raises(ValidationError):
-        RentRequest(member_id="m001", days=days)
+def test_vehicle_round_trip() -> None:
+    data = to_dict(RENTED)
+    assert data["current_rental"]["due_on"] == "2026-12-26"
+    assert Vehicle.from_dict(data) == RENTED
+
+
+@pytest.mark.parametrize("returned_at", [None, datetime(2026, 12, 26, 1, 2, 3, 4, tzinfo=UTC)])
+def test_rental_round_trip(returned_at: datetime | None) -> None:
+    rental = Rental(
+        rental_id="r",
+        vehicle_id="v001",
+        vehicle_name="カローラ",
+        member_id="m001",
+        member_name="会員A",
+        rented_at=datetime(2026, 12, 20, tzinfo=UTC),
+        due_on=DUE,
+        returned_at=returned_at,
+    )
+    assert Rental.from_dict(to_dict(rental)) == rental
